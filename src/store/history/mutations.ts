@@ -66,6 +66,14 @@ export const mutations = {
     }
   },
 
+  setUpdateFileInfo (state, payload: Moonraker.Files.FileInfoMap | undefined) {
+    if (payload) {
+      for (const [filename, info] of Object.entries(payload)) {
+        Vue.set(state.fileInfo, filename, Object.freeze(info))
+      }
+    }
+  },
+
   setClearHistoryThumbnails (state, payload: string) {
     if (payload) {
       const i = state.jobs.findIndex(job => job.job_id === payload)
@@ -80,6 +88,19 @@ export const mutations = {
             thumbnails: []
           }
         }))
+
+        const info = state.fileInfo[job.filename]
+
+        if (info?.content?.some(stream => stream.kind === 'thumbnail')) {
+          Vue.set(
+            state.fileInfo,
+            job.filename,
+            Object.freeze({
+              ...info,
+              content: info.content.filter(stream => stream.kind !== 'thumbnail')
+            })
+          )
+        }
       }
     }
   },

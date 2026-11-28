@@ -18,9 +18,10 @@
           class="px-1"
         >
           <td>
-            <!-- If the item no longer exists. -->
+            <!-- If the item no longer exists or cannot be printed. -->
             <v-icon
-              v-if="!item.exists"
+              v-if="isJobUnavailable(item)"
+              :title="item.file_info?.reason"
               class="mr-2"
               color="secondary"
             >
@@ -29,7 +30,7 @@
 
             <!-- If the item exists, but has no thumbnail data. -->
             <v-icon
-              v-else-if="!item.metadata.thumbnails?.length"
+              v-else-if="!hasThumbnails(item.metadata, item.file_info)"
               class="mr-2"
               color="secondary"
             >
@@ -40,7 +41,7 @@
             <img
               v-else
               class="mr-2 file-icon-thumb"
-              :src="getThumbUrl(item.metadata, 'gcodes', getFilePaths(item.filename).path, false, item.metadata.modified)"
+              :src="getThumbUrl(item.metadata, 'gcodes', getFilePaths(item.filename).path, false, item.metadata.modified, item.file_info)"
               :width="24"
               @error="handleJobThumbnailError(item)"
             >
@@ -107,6 +108,10 @@ export default class ReprintTab extends Mixins(StateMixin, FilesMixin) {
 
   getFilePaths (filename: string) {
     return getFilePaths(filename, 'gcodes')
+  }
+
+  isJobUnavailable (item: HistoryItem): boolean {
+    return item.file_info != null ? !item.file_info.printable : !item.exists
   }
 
   get headers () {

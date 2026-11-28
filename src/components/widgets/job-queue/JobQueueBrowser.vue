@@ -29,7 +29,7 @@
             :item="item"
             :is-selected="isSelected"
             :class="{
-              'v-data-table__inactive': item.file == null
+              'v-data-table__inactive': isJobUnavailable(item)
             }"
             @click.prevent="$emit('row-click', item, $event)"
             @contextmenu.prevent="$emit('row-click', item, $event)"
@@ -52,14 +52,15 @@
                 class="no-pointer-events"
               >
                 <v-icon
-                  v-if="item.file == null"
+                  v-if="isJobUnavailable(item)"
+                  :title="item.file_info?.reason"
                   :small="dense"
                   color="grey"
                 >
                   $fileCancel
                 </v-icon>
                 <v-icon
-                  v-else-if="!item.file.thumbnails?.length"
+                  v-else-if="!hasThumbnails(item.file, item.file_info)"
                   :small="dense"
                   color="grey"
                 >
@@ -72,7 +73,7 @@
                     'max-width': `${thumbnailSize}px`,
                     'max-height': `${thumbnailSize}px`
                   }"
-                  :src="getThumbUrl(item.file, 'gcodes', getFilePaths(item.filename).path, thumbnailSize > 16, item.file.modified)"
+                  :src="getThumbUrl(item.file, 'gcodes', getFilePaths(item.filename).path, thumbnailSize > 16, item.file?.modified, item.file_info)"
                 >
               </v-layout>
             </template>
@@ -235,6 +236,12 @@ export default class JobQueueBrowser extends Mixins(StateMixin, FilesMixin) {
 
   getFilePaths (filename: string) {
     return getFilePaths(filename, 'gcodes')
+  }
+
+  isJobUnavailable (job: QueuedJobWithAppFile): boolean {
+    return job.file_info != null
+      ? !job.file_info.printable
+      : job.file == null
   }
 }
 </script>
