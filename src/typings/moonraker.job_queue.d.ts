@@ -2,6 +2,7 @@ declare namespace Moonraker.JobQueue {
   export interface StatusResponse {
     queued_jobs: QueuedJob[]
     queue_state: QueueState
+    file_info?: Moonraker.Files.FileInfoMap
   }
 
   export interface QueuedJob {
@@ -19,6 +20,7 @@ declare namespace Moonraker.JobQueue {
     action: JobQueueChangedAction
     queue_state: QueueState
     updated_queue: QueuedJob[] | null
+    file_info?: Moonraker.Files.FileInfoMap
   }
 }
 

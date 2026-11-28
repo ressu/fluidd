@@ -18,6 +18,10 @@ export const actions = {
     const pathFilenames = new Set(state.queuedJobs.map(job => job.filename))
 
     for (const pathFilename of pathFilenames) {
+      if (state.fileInfo[pathFilename]?.printable === false) {
+        continue
+      }
+
       const { rootPath, filename } = getFilePaths(pathFilename, 'gcodes')
 
       const pathContent = rootState.files.pathContent[rootPath]
@@ -33,16 +37,24 @@ export const actions = {
       commit('setQueueState', payload.queue_state)
       commit('setQueuedJobs', payload.queued_jobs)
 
+      if (payload.file_info != null) {
+        commit('setFileInfo', payload.file_info)
+      }
+
       dispatch('updateJobsMetadata')
     }
   },
 
   async onJobQueueChanged({ commit, dispatch }, payload: Moonraker.JobQueue.ChangedEvent) {
     if (payload) {
-      const { queue_state, updated_queue } = payload
+      const { queue_state, updated_queue, file_info } = payload
 
       if (queue_state) {
         commit('setQueueState', queue_state)
+      }
+
+      if (file_info != null) {
+        commit('setFileInfo', file_info)
       }
 
       if (updated_queue != null) {

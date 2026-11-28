@@ -57,15 +57,20 @@ export const actions = {
     // and file table row, and hundreds of jobs then block the page for seconds.
     for (let index = 0; index < jobIds.length; index += Globals.JOB_HISTORY_FETCH_CHUNK) {
       const chunk = jobIds.slice(index, index + Globals.JOB_HISTORY_FETCH_CHUNK)
+      const fileInfo: Moonraker.Files.FileInfoMap = {}
 
       const jobs = await Promise.all(
         chunk.map(async jobId => {
           try {
-            const { job } = await SocketActions.serverHistoryGetJob(jobId, {
+            const response = await SocketActions.serverHistoryGetJob(jobId, {
               suppressError: isMoonrakerNotFoundError
             })
 
-            return job
+            if (response.file_info) {
+              Object.assign(fileInfo, response.file_info)
+            }
+
+            return response.job
           } catch (error) {
             if (!isSocketError(error) || !isMoonrakerNotFoundError(error)) {
               commit('setRemoveUnresolvedJobIds', [jobId])
@@ -75,6 +80,10 @@ export const actions = {
           }
         })
       )
+
+      if (Object.keys(fileInfo).length > 0) {
+        commit('setUpdateFileInfo', fileInfo)
+      }
 
       commit('setUpdateHistoryJobs', jobs.filter(Boolean))
     }
@@ -110,12 +119,15 @@ export const actions = {
     payload: ObjectWithRequest<'server.history.list'>
   ) {
     if (payload) {
+      if (payload.file_info) {
+        commit('setUpdateFileInfo', payload.file_info)
+      }
+
       commit('setHistoryList', payload)
 
       const limit = payload.__request__.params?.limit
 
       commit('setAllLoaded', limit === 0 || (limit != null && (payload.jobs?.length ?? 0) < limit))
-
       const jobIds = Object.values(rootState.files.pathContent)
         .flatMap(pathContent => pathContent?.files ?? [])
         .map(file => ('job_id' in file ? file.job_id : null))
@@ -132,6 +144,10 @@ export const actions = {
     SocketActions.serverHistoryTotals()
 
     if (payload) {
+      if (payload.file_info) {
+        commit('setUpdateFileInfo', payload.file_info)
+      }
+
       switch (payload.action) {
         case 'added': {
           commit('setUpdateHistory', payload.job)
