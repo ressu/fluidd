@@ -161,6 +161,7 @@ import {
   hasFileDataTransferTypeInDataTransfer,
   setFileDataTransferDataInDataTransfer
 } from '@/util/file-data-transfer'
+import { isFilePrintable } from '@/util/file-info'
 import { getFilesFromDataTransfer, hasFilesInDataTransfer } from '@/util/file-system-entry'
 import FileEditorDialog from './FileEditorDialog.vue'
 import FileNameDialog from './FileNameDialog.vue'
@@ -702,7 +703,10 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
   // Refreshes a path by loading the directory.
   handleRefresh() {
     if (!this.disabled) {
-      SocketActions.serverFilesGetDirectory(this.currentPath)
+      SocketActions.serverFilesGetDirectory(
+        this.currentPath,
+        this.$typedGetters['server/hasCapability']('file_info')
+      )
     }
   }
 
@@ -855,9 +859,16 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
       const viewOnly = mode ? mode === 'view' : this.rootProperties.canView.includes(file.extension)
 
       if (viewOnly) {
-        const response = await this.getFile<Blob>(file.filename, this.currentPath, file.size, {
-          responseType: 'blob'
-        })
+        const response = await this.getFile<Blob>(
+          file.filename,
+          this.currentPath,
+          file.size,
+          {
+            responseType: 'blob'
+          },
+          file.file_info,
+          'original'
+        )
 
         this.filePreviewState = {
           open: true,
@@ -869,9 +880,16 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
           readonly: file.permissions === 'r' || this.rootProperties.readonly
         }
       } else {
-        const response = await this.getFile<string>(file.filename, this.currentPath, file.size, {
-          responseType: 'text'
-        })
+        const response = await this.getFile<string>(
+          file.filename,
+          this.currentPath,
+          file.size,
+          {
+            responseType: 'text'
+          },
+          file.file_info,
+          this.currentRoot === 'gcodes' ? 'gcode' : 'original'
+        )
 
         this.fileEditorDialogState = {
           open: true,
@@ -915,7 +933,10 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
     const filenames = files
       .filter(
         (item): item is AppFileWithMeta =>
-          item.type === 'file' && this.rootProperties.accepts.includes(item.extension)
+          item.type === 'file' &&
+          this.currentRoot === 'gcodes' &&
+          (isFilePrintable(item, this.currentRoot, this.rootProperties.accepts) ||
+            item.file_info?.format != null)
       )
       .map(file => (file.path ? `${file.path}/${file.filename}` : file.filename))
 
@@ -929,7 +950,8 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
     const filenames = items
       .filter(
         (item): item is AppFileWithMeta =>
-          item.type === 'file' && this.rootProperties.accepts.includes(item.extension)
+          item.type === 'file' &&
+          isFilePrintable(item, this.currentRoot, this.rootProperties.accepts)
       )
       .map(file => (file.path ? `${file.path}/${file.filename}` : file.filename))
 
@@ -1123,7 +1145,8 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
     if (this.currentRoot === 'gcodes') {
       const files = items.filter(
         (item): item is AppFile =>
-          item.type === 'file' && this.rootProperties.accepts.includes(item.extension)
+          item.type === 'file' &&
+          isFilePrintable(item, this.currentRoot, this.rootProperties.accepts)
       )
 
       if (files.length > 0) {
@@ -1189,7 +1212,7 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
   }
 
   handleDownload(file: AppFile) {
-    this.downloadFile(file.filename, this.currentPath)
+    this.downloadFile(file.filename, this.currentPath, file.file_info)
   }
 
   handlePreheat(file: AppFileWithMeta) {
@@ -1220,7 +1243,8 @@ export default class FileSystem extends Mixins(StateMixin, FilesMixin, ServicesM
     const filenames = items
       .filter(
         (item): item is AppFile =>
-          item.type === 'file' && this.rootProperties.accepts.includes(item.extension)
+          item.type === 'file' &&
+          isFilePrintable(item, this.currentRoot, this.rootProperties.accepts)
       )
       .map(file => (file.path ? `${file.path}/${file.filename}` : file.filename))
 

@@ -9,6 +9,14 @@ import type { AppUser } from '@/store/auth/types'
 import type { AppFile, FileUpload, AppFileThumbnail, FileDownload } from '@/store/files/types'
 import type { FileWithPath } from '@/types'
 import downloadUrl from '@/util/download-url'
+import {
+  appendUrlParams,
+  getFileInfoStream,
+  getFileInfoThumbnails,
+  hasFileThumbnails,
+  resolveFileInfoUrl,
+  selectThumbnail
+} from '@/util/file-info'
 
 type AxiosRequestConfigForReturnType<T = unknown, D = unknown> = AxiosRequestConfig<D> &
   (T extends string
@@ -33,23 +41,59 @@ export default class FilesMixin extends Vue {
     return currentUser?.username === '_TRUSTED_USER_'
   }
 
-  getThumbUrl(file: AppFile, root: string, path: string, large: boolean, date?: number) {
-    const thumb = this.getThumb(file, root, path, large, date)
+  hasThumbnails(
+    file?: Pick<AppFile, 'thumbnails' | 'file_info'>,
+    fileInfo?: Moonraker.Files.FileInfo
+  ): boolean {
+    return hasFileThumbnails(file, fileInfo)
+  }
+
+  getThumbUrl(
+    file: Pick<AppFile, 'thumbnails' | 'file_info'> | undefined,
+    root: string,
+    path: string,
+    large: boolean,
+    date?: number,
+    fileInfo?: Moonraker.Files.FileInfo
+  ) {
+    const thumb = this.getThumb(file, root, path, large, date, fileInfo)
 
     return thumb?.url ?? ''
   }
 
   getThumb(
-    file: AppFile,
+    file: Pick<AppFile, 'thumbnails' | 'file_info'> | undefined,
     root: string,
     path: string,
     large = true,
-    date?: number
+    date?: number,
+    fileInfo?: Moonraker.Files.FileInfo
   ): AppFileThumbnail | undefined {
-    if (file.thumbnails?.length) {
-      const thumb = file.thumbnails.reduce((a, b) => (a.size > b.size === large ? a : b))
+    const effectiveInfo = fileInfo ?? file?.file_info
 
-      if (thumb.relative_path) {
+    if (effectiveInfo?.url) {
+      const infoThumbs = getFileInfoThumbnails(effectiveInfo)
+      const thumb = selectThumbnail(infoThumbs, large)
+
+      if (thumb) {
+        const resolved = resolveFileInfoUrl(this.apiUrl, effectiveInfo, thumb.url)
+
+        if (resolved) {
+          return {
+            relative_path: thumb.name,
+            width: thumb.width,
+            height: thumb.height,
+            size: thumb.size,
+            url: appendUrlParams(resolved, { date: date || Date.now() })
+          }
+        }
+      }
+    }
+
+    if (file?.thumbnails?.length) {
+      const thumb = selectThumbnail(file.thumbnails, large)
+
+      if (thumb?.relative_path) {
         const filepath = path ? `${root}/${path}` : root
 
         return {
@@ -58,6 +102,42 @@ export default class FilesMixin extends Vue {
         }
       }
     }
+  }
+
+  createFileInfoUrl(
+    fileInfo: Moonraker.Files.FileInfo,
+    streamKind?: 'gcode' | 'original',
+    date?: number
+  ): string | undefined {
+    const stream = streamKind ? getFileInfoStream(fileInfo, streamKind) : undefined
+
+    if (streamKind && !stream) {
+      return undefined
+    }
+
+    const resolved = resolveFileInfoUrl(this.apiUrl, fileInfo, stream?.url)
+
+    if (!resolved) {
+      return undefined
+    }
+
+    return date != null ? appendUrlParams(resolved, { date }) : resolved
+  }
+
+  async createFileInfoUrlWithToken(
+    fileInfo: Moonraker.Files.FileInfo,
+    streamKind?: 'gcode' | 'original',
+    date?: number
+  ): Promise<string | undefined> {
+    const url = this.createFileInfoUrl(fileInfo, streamKind, date)
+
+    if (!url) {
+      return undefined
+    }
+
+    return this.isTrustedUser
+      ? url
+      : appendUrlParams(url, { token: await SocketActions.accessOneshotToken() })
   }
 
   /**
@@ -79,6 +159,18 @@ export default class FilesMixin extends Vue {
       }))
 
     if (result) {
+      if (file.file_info) {
+        const gcodeUrl = await this.createFileInfoUrlWithToken(
+          file.file_info,
+          'gcode',
+          file.modified
+        )
+
+        if (gcodeUrl) {
+          return gcodeUrl
+        }
+      }
+
       const path = file.path ? `gcodes/${file.path}` : 'gcodes'
 
       return await this.createFileUrlWithToken(file.filename, path)
@@ -94,7 +186,9 @@ export default class FilesMixin extends Vue {
     filename: string,
     path: string,
     size = 0,
-    options?: AxiosRequestConfigForReturnType<T>
+    options?: AxiosRequestConfigForReturnType<T>,
+    fileInfo?: Moonraker.Files.FileInfo,
+    streamKind?: 'gcode' | 'original'
   ) {
     const currentDownload: FileDownload | null = this.$typedState.files.download
 
@@ -122,30 +216,35 @@ export default class FilesMixin extends Vue {
         abortController
       })
 
-      const response = await this.serverFilesGet<T>(filepath, {
-        ...(options ?? ({} as AxiosRequestConfigForReturnType<T>)),
-        signal: abortController.signal,
-        onDownloadProgress: (event: AxiosProgressEvent) => {
-          if (abortController.signal.aborted) {
-            return
+      const response = await this.serverFilesGet<T>(
+        filepath,
+        {
+          ...(options ?? ({} as AxiosRequestConfigForReturnType<T>)),
+          signal: abortController.signal,
+          onDownloadProgress: (event: AxiosProgressEvent) => {
+            if (abortController.signal.aborted) {
+              return
+            }
+
+            const progress = event.progress ?? (size > 0 ? event.loaded / size : 0)
+
+            const payload: any = {
+              uid,
+              loaded: event.loaded,
+              percent: Math.round(progress * 100),
+              speed: event.rate ?? 0
+            }
+
+            if (event.total) {
+              size = payload.size = event.total
+            }
+
+            this.$typedDispatch('files/updateFileDownload', payload)
           }
-
-          const progress = event.progress ?? (size > 0 ? event.loaded / size : 0)
-
-          const payload: any = {
-            uid,
-            loaded: event.loaded,
-            percent: Math.round(progress * 100),
-            speed: event.rate ?? 0
-          }
-
-          if (event.total) {
-            size = payload.size = event.total
-          }
-
-          this.$typedDispatch('files/updateFileDownload', payload)
-        }
-      })
+        },
+        fileInfo,
+        streamKind
+      )
 
       abortController.abort()
 
@@ -160,9 +259,11 @@ export default class FilesMixin extends Vue {
    * @param filename The filename to retrieve.
    * @param path The path to the file.
    */
-  async downloadFile(filename: string, path: string) {
+  async downloadFile(filename: string, path: string, fileInfo?: Moonraker.Files.FileInfo) {
     // Grab a oneshot.
-    const url = await this.createFileUrlWithToken(filename, path)
+    const url =
+      (fileInfo && (await this.createFileInfoUrlWithToken(fileInfo, 'original'))) ||
+      (await this.createFileUrlWithToken(filename, path))
 
     downloadUrl(filename, url)
   }
@@ -318,9 +419,28 @@ export default class FilesMixin extends Vue {
 
   async serverFilesGet<T = unknown>(
     filepath: string,
-    options?: AxiosRequestConfigForReturnType<T>
+    options?: AxiosRequestConfigForReturnType<T>,
+    fileInfo?: Moonraker.Files.FileInfo,
+    streamKind?: 'gcode' | 'original'
   ) {
-    const fileUrl = await this.createFileUrlWithToken(filepath, '')
+    let fileUrl: string | undefined
+
+    if (fileInfo) {
+      const resolvedStream =
+        streamKind && getFileInfoStream(fileInfo, streamKind)
+          ? streamKind
+          : getFileInfoStream(fileInfo, 'original')
+            ? 'original'
+            : undefined
+
+      if (resolvedStream) {
+        fileUrl = await this.createFileInfoUrlWithToken(fileInfo, resolvedStream, Date.now())
+      }
+    }
+
+    if (!fileUrl) {
+      fileUrl = await this.createFileUrlWithToken(filepath, '')
+    }
 
     return axios.get<T>(fileUrl, options)
   }

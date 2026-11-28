@@ -33,12 +33,50 @@ declare namespace Moonraker.Files {
     destination: ChangeItem
   }
 
+  export interface FileInfoBaseStream {
+    kind: 'gcode' | 'original'
+    name: string
+    url: string
+  }
+
+  export interface FileInfoThumbnailStream {
+    kind: 'thumbnail'
+    name: string
+    url: string
+    width: number
+    height: number
+    size: number
+  }
+
+  export type FileInfoStream =
+    | FileInfoBaseStream
+    | FileInfoThumbnailStream
+    | {
+        kind: string
+        name: string
+        url: string
+        width?: number
+        height?: number
+        size?: number
+      }
+
+  export interface FileInfo {
+    printable: boolean
+    reason?: string
+    format?: string
+    url?: string
+    content?: FileInfoStream[]
+  }
+
+  export type FileInfoMap = Record<string, FileInfo>
+
   export interface ChangeItem {
     root: string
     path: string
     modified: number
     size: number
     permissions: FilePermissions
+    file_info?: FileInfo
   }
 
   export interface GetDirectoryResponse {
@@ -64,6 +102,7 @@ declare namespace Moonraker.Files {
     modified: number
     size: number
     permissions: FilePermissions
+    file_info?: FileInfo
   }
 
   export interface Dir {
@@ -83,6 +122,7 @@ declare namespace Moonraker.Files {
     modified: number
     size: number
     permissions: FilePermissions
+    file_info?: FileInfo
   }
 
   export interface DiskUsage {
@@ -146,6 +186,7 @@ declare namespace Moonraker {
     'server.files.list': {
       params: {
         root?: string
+        file_info?: boolean
       }
       result: Files.ListRootResponse
     }
@@ -169,6 +210,7 @@ declare namespace Moonraker {
       params: {
         path?: string
         extended?: boolean
+        file_info?: boolean
       }
       result: Files.GetDirectoryResponse
     }

@@ -77,9 +77,10 @@
             <v-layout
               justify-center
               class="no-pointer-events"
+              :title="item.type === 'file' ? item.file_info?.reason : undefined"
             >
               <v-icon
-                v-if="!item.thumbnails?.length"
+                v-if="item.type !== 'file' || !hasThumbnails(item)"
                 :small="dense"
                 :color="item.type === 'file' ? 'grey' : 'primary'"
               >
