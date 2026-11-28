@@ -4,6 +4,7 @@ import type { AppDirectory, AppDiskUsage, AppFile, AppFileMeta, AppFileWithMeta,
 import type { RootState } from '../types'
 import type { HistoryItem } from '../history/types'
 import { SupportedImageFormats, SupportedMarkdownFormats, SupportedVideoFormats } from '@/globals'
+import { getGcodesAccepts } from './helpers'
 
 const toAppFileMetaWithHistory = (file: Moonraker.Files.File | Moonraker.Files.FileWithMeta, rootGetters: any) => {
   const metadata: Partial<AppFileMeta> & Pick<AppFileWithMeta, 'history'> = {}
@@ -108,7 +109,7 @@ export const getters = {
   /**
    * Returns the properties of a root.
    */
-  getRootProperties: () => (root: string): RootProperties => {
+  getRootProperties: (state, getters, rootState) => (root: string): RootProperties => {
     const canView = [
       ...SupportedImageFormats,
       ...SupportedMarkdownFormats,
@@ -119,7 +120,7 @@ export const getters = {
       case 'gcodes':
         return {
           readonly: false,
-          accepts: ['.gcode', '.g', '.gc', '.gco', '.ufp', '.nc'],
+          accepts: getGcodesAccepts(rootState.server.info.capabilities),
           canView,
           canConfigure: true,
           filterTypes: ['print_start_time', 'hidden_files', 'moonraker_temporary_upload_files']

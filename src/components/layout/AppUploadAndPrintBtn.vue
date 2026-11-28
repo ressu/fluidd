@@ -32,6 +32,7 @@
 import type { RootProperties } from '@/store/files/types'
 import { Component, Ref, Prop, Mixins } from 'vue-property-decorator'
 import BrowserMixin from '@/mixins/browser'
+import { toFileInputAccept } from '@/util/file-info'
 
 @Component({})
 export default class AppUploadAndPrintBtn extends Mixins(BrowserMixin) {
@@ -48,7 +49,7 @@ export default class AppUploadAndPrintBtn extends Mixins(BrowserMixin) {
   get accepts () {
     return this.isIOS
       ? undefined
-      : this.rootProperties.accepts.join(',')
+      : toFileInputAccept(this.rootProperties.accepts)
   }
 
   fileChanged (event: Event) {

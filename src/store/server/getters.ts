@@ -24,6 +24,14 @@ export const getters = {
     return (state.info.components.includes(component))
   },
 
+  hasCapability: (state) => (capability: keyof Moonraker.Server.Capabilities, minVersion = 1): boolean => {
+    return (state.info.capabilities?.[capability]?.version ?? 0) >= minVersion
+  },
+
+  getFileFormats: (state): Moonraker.Server.FileFormat[] | undefined => {
+    return state.info.capabilities?.file_formats?.formats
+  },
+
   /**
    * Return a list of services.
    * (will come from state.system_info with a moonraker update..)
