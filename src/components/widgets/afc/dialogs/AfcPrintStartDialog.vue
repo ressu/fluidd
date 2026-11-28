@@ -141,7 +141,10 @@ export default class AfcPrintStartDialog extends Mixins(StateMixin, AfcMixin, Fi
   }
 
   get thumbnailWidth (): number {
-    const thumb = this.currentFile?.thumbnails?.reduce((a, b) => (a.size > b.size ? a : b))
+    if (!this.currentFile || !this.filename) return 400
+
+    const { path } = getFilePaths(this.filename, 'gcodes')
+    const thumb = this.getThumb(this.currentFile, 'gcodes', path, true)
     return thumb?.width ?? 400
   }
 

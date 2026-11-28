@@ -761,7 +761,7 @@ export const SocketActions = {
    * This only requires path, but we pass root along too
    * for brevity.
    */
-  serverFilesGetDirectory (path: string, options?: RequestOptions) {
+  serverFilesGetDirectory (path: string, fileInfo = false, options?: RequestOptions) {
     return baseEmit(
       'server.files.get_directory',
       {
@@ -770,7 +770,8 @@ export const SocketActions = {
         ...options,
         params: {
           path,
-          extended: true
+          extended: true,
+          ...(fileInfo ? { file_info: true } : {})
         }
       }
     )
@@ -787,7 +788,7 @@ export const SocketActions = {
     )
   },
 
-  serverFilesList (root: string, options?: RequestOptions) {
+  serverFilesList (root: string, fileInfo = false, options?: RequestOptions) {
     return baseEmit(
       'server.files.list',
       {
@@ -795,7 +796,8 @@ export const SocketActions = {
         wait: `${Waits.onFileSystem}/${root}/`,
         ...options,
         params: {
-          root
+          root,
+          ...(fileInfo ? { file_info: true } : {})
         }
       }
     )

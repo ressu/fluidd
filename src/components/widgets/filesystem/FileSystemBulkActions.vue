@@ -116,6 +116,7 @@ import { Component, Mixins, Prop } from 'vue-property-decorator'
 import StatesMixin from '@/mixins/state'
 import FileSystemBreadcrumbs from './FileSystemBreadcrumbs.vue'
 import type { FileBrowserEntry, RootProperties } from '@/store/files/types'
+import { isFilePrintable } from '@/util/file-info'
 
 @Component({
   components: {
@@ -149,32 +150,37 @@ export default class FileSystemBulkActions extends Mixins(StatesMixin) {
     )
   }
 
-  get isGcodesRootWithAcceptedFiles () {
+  get isGcodesRootWithPrintableFiles () {
     return (
       this.root === 'gcodes' &&
-      this.selected.some(x =>
-        x.type !== 'directory' &&
-        this.rootProperties.accepts.includes(x.extension)
+      this.selected.some(
+        x => x.type === 'file' && isFilePrintable(x, this.root, this.rootProperties.accepts)
       )
     )
   }
 
   get canAddToQueue (): boolean {
     return (
-      this.isGcodesRootWithAcceptedFiles &&
+      this.isGcodesRootWithPrintableFiles &&
       this.$typedGetters['server/componentSupport']('job_queue')
     )
   }
 
   get canRefreshMetadata (): boolean {
     return (
-      this.isGcodesRootWithAcceptedFiles
+      this.root === 'gcodes' &&
+      this.selected.some(
+        x =>
+          x.type === 'file' &&
+          (isFilePrintable(x, this.root, this.rootProperties.accepts) ||
+            x.file_info?.format != null)
+      )
     )
   }
 
   get canPerformTimeAnalysys (): boolean {
     return (
-      this.isGcodesRootWithAcceptedFiles &&
+      this.isGcodesRootWithPrintableFiles &&
       this.$typedGetters['server/componentSupport']('analysis')
     )
   }
