@@ -2,6 +2,7 @@ import type { ActionTree } from 'vuex'
 import { SocketActions } from '@/api/socketActions'
 import { Globals } from '@/globals'
 import type { ObjectWithRequest } from '@/plugins/socketClient'
+import { isFilePrintable } from '@/util/file-info'
 import getFilePaths from '@/util/get-file-paths'
 import { isMoonrakerNotFoundError } from '@/util/is-socket-error'
 import type { RootState } from '../types'
@@ -14,7 +15,8 @@ const itemAsMoonrakerFile = (
   filename: paths.filename,
   modified: item.modified,
   size: item.size,
-  permissions: item.permissions
+  permissions: item.permissions,
+  ...(item.file_info ? { file_info: item.file_info } : {})
 })
 
 const itemAsMoonrakerDir = (
@@ -100,12 +102,12 @@ export const actions = {
    * Automated notifications from moonraker.
    */
 
-  async notifyRootUpdate({ commit }, payload: Moonraker.Files.ChangeResponse) {
+  async notifyRootUpdate({ commit, rootGetters }, payload: Moonraker.Files.ChangeResponse) {
     const root = payload.item.root
 
     commit('setResetRoot', root)
 
-    SocketActions.serverFilesGetDirectory(root)
+    SocketActions.serverFilesGetDirectory(root, rootGetters['server/hasCapability']('file_info'))
   },
 
   async notifyModifyFile({ dispatch }, payload: Moonraker.Files.ChangeResponse) {
@@ -123,10 +125,7 @@ export const actions = {
 
       commit('setFileUpdate', { paths, file })
 
-      if (
-        paths.root === 'gcodes' &&
-        getters.getRootProperties('gcodes').accepts.includes(paths.extension)
-      ) {
+      if (isFilePrintable(file, paths.root, getters.getRootProperties('gcodes').accepts)) {
         // If the file in the gcode preview is the same as the one being updated, then reset gcode preview
         const gcodePreviewFile = rootState.gcodePreview.file
 

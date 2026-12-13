@@ -3,6 +3,7 @@ import type { HistoryState } from './types'
 export const createState = (): HistoryState => {
   return {
     jobs: [],
+    fileInfo: {},
     unresolvedJobIds: new Set(),
     allLoaded: false,
     job_totals: {

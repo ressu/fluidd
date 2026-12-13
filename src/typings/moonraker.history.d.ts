@@ -12,10 +12,12 @@ declare namespace Moonraker.History {
   export interface ListResponse {
     count: number
     jobs: Job[]
+    file_info?: Moonraker.Files.FileInfoMap
   }
 
   export interface JobResponse {
     job: Job
+    file_info?: Moonraker.Files.FileInfoMap
   }
 
   export interface DeleteJobResponse {
@@ -41,6 +43,7 @@ declare namespace Moonraker.History {
   export interface ChangedEvent {
     action: 'added' | 'finished'
     job: Job
+    file_info?: Moonraker.Files.FileInfoMap
   }
 
   export interface Job {

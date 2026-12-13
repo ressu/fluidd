@@ -1,4 +1,24 @@
 declare namespace Moonraker.Server {
+  export interface Capability {
+    version: number
+  }
+
+  export interface FileFormat {
+    name: string
+    extensions: string[]
+  }
+
+  export interface FileFormatsCapability extends Capability {
+    formats: FileFormat[]
+  }
+
+  export interface Capabilities {
+    file_info?: Capability
+    download_content?: Capability
+    file_formats?: FileFormatsCapability
+    webcams?: Capability
+  }
+
   export interface InfoResponse {
     klippy_connected: boolean
     klippy_state: KlippyState
@@ -11,6 +31,7 @@ declare namespace Moonraker.Server {
     missing_klippy_requirements: string[]
     api_version: number[]
     api_version_string: string
+    capabilities?: Capabilities
   }
 
   export type LogsRolloverApplication = 'moonraker' | 'klipper'

@@ -4,7 +4,9 @@
       <v-icon
         v-bind="attrs"
         small
-        :color="job.exists ? state : 'secondary'"
+        :color="
+          (job.file_info != null ? job.file_info.printable : job.exists) ? state : 'secondary'
+        "
         class="mr-1"
         v-on="on"
       >

@@ -98,7 +98,10 @@ export default class DiskUsageCard extends Mixins(StateMixin) {
       )
 
       if (diskUsage == null) {
-        SocketActions.serverFilesGetDirectory(this.currentRoot)
+        SocketActions.serverFilesGetDirectory(
+          this.currentRoot,
+          this.$typedGetters['server/hasCapability']('file_info')
+        )
       }
 
       return diskUsage
@@ -107,7 +110,10 @@ export default class DiskUsageCard extends Mixins(StateMixin) {
 
   handleRefresh() {
     if (this.currentRoot != null) {
-      SocketActions.serverFilesGetDirectory(this.currentRoot)
+      SocketActions.serverFilesGetDirectory(
+        this.currentRoot,
+        this.$typedGetters['server/hasCapability']('file_info')
+      )
     }
   }
 }

@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import type { GetterTree } from 'vuex'
 import type { RootState } from '../types'
+import { getUniquePrintableHistory, toHistoryItem } from './helpers'
 import type { HistoryItem, HistoryState } from './types'
 
 export const getters = {
@@ -9,25 +10,7 @@ export const getters = {
    */
   getHistory: state => {
     return state.jobs
-      .map((job): HistoryItem => {
-        const { metadata, ...restOfJob } = job
-        const { filament_name, filament_type, ...restOfMetadata } = metadata
-
-        const item: HistoryItem = {
-          ...restOfJob,
-          metadata: restOfMetadata
-        }
-
-        if (filament_name != null) {
-          item.metadata.filament_name = Vue.$filters.getStringArray(filament_name)
-        }
-
-        if (filament_type != null) {
-          item.metadata.filament_type = Vue.$filters.getStringArray(filament_type)
-        }
-
-        return item
-      })
+      .map(job => toHistoryItem(job, state.fileInfo[job.filename], Vue.$filters.getStringArray))
       .sort((a, b) => b.start_time - a.start_time)
   },
 
@@ -67,25 +50,11 @@ export const getters = {
    * optionally limited by a provided number.
    */
   getUniqueHistory:
-    (state, getters) =>
+    (_state, getters) =>
     (limit = 3) => {
-      const jobs: HistoryItem[] = []
       const history: HistoryItem[] = getters.getHistory
 
-      // Go through each item and;
-      // - Only show items that still exist
-      // - Don't allow dupes
-      // - Respect the limit
-      for (const job of history) {
-        if (job.exists) {
-          const dupe = jobs.some(j => job.filename === j.filename)
-          if (!dupe) {
-            jobs.push(job)
-          }
-          if (jobs.length === limit) break
-        }
-      }
-      return jobs
+      return getUniquePrintableHistory(history, limit)
     },
 
   /**

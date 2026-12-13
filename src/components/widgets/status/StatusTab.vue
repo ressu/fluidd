@@ -323,7 +323,7 @@ export default class StatusTab extends Mixins(StateMixin, FilesMixin, ToolheadMi
    * Active thumbnail.
    */
   get thumbnail() {
-    if (this.printerFile?.thumbnails) {
+    if (this.printerFile && this.hasThumbnails(this.printerFile)) {
       const url = this.getThumbUrl(
         this.printerFile,
         'gcodes',
