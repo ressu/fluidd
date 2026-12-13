@@ -73,6 +73,7 @@ jobs:
           echo "current_version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
 
       - name: Read ChangeLog
+        if: ${{ !contains(github.ref_name, '-orrery') }}
         uses: mindsers/changelog-reader-action@1faaf50aa09d5793d9a100819973df801febfb31 # v2.4.0
         id: changelog
         with:
@@ -87,7 +88,7 @@ jobs:
           body: ${{ steps.changelog.outputs.changes }}
           files: ./fluidd.zip
           draft: false
-          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-orrery') }}
 
   publish-web:
     name: Deploy to Host
