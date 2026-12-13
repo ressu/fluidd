@@ -74,7 +74,7 @@
           :headers="headers"
           :item="item"
           :class="{
-            'v-data-table__inactive': !item.exists
+            'v-data-table__inactive': isJobUnavailable(item)
           }"
           :custom-getter="getItemValue"
         >
@@ -83,9 +83,10 @@
               justify-center
               class="no-pointer-events"
             >
-              <!-- If the item no longer exists. -->
+              <!-- If the item no longer exists or cannot be printed. -->
               <v-icon
-                v-if="!item.exists"
+                v-if="isJobUnavailable(item)"
+                :title="item.file_info?.reason"
                 color="grey"
               >
                 $fileCancel
@@ -93,7 +94,7 @@
 
               <!-- If the item exists, but has no thumbnail data. -->
               <v-icon
-                v-else-if="!item.metadata.thumbnails?.length"
+                v-else-if="!hasThumbnails(item.metadata, item.file_info)"
                 color="grey"
               >
                 $file
@@ -107,7 +108,7 @@
                   'max-width': `${thumbnailSize}px`,
                   'max-height': `${thumbnailSize}px`
                 }"
-                :src="getThumbUrl(item.metadata, 'gcodes', getFilePaths(item.filename).path, thumbnailSize > 16, item.metadata.modified)"
+                :src="getThumbUrl(item.metadata, 'gcodes', getFilePaths(item.filename).path, thumbnailSize > 16, item.metadata.modified, item.file_info)"
                 @error="handleJobThumbnailError(item)"
               >
             </v-layout>
@@ -471,6 +472,10 @@ export default class JobHistory extends Mixins(StateMixin, FilesMixin) {
 
   getFilePaths (filename: string) {
     return getFilePaths(filename, 'gcodes')
+  }
+
+  isJobUnavailable (item: HistoryItem): boolean {
+    return item.file_info != null ? !item.file_info.printable : !item.exists
   }
 
   async handleRemoveJob (job: HistoryItem) {

@@ -10,7 +10,11 @@
       :headers="headers"
       :items="files"
       :dense="dense"
-      disable-pagination
+      :page.sync="page"
+      :items-per-page="50"
+      :footer-props="{
+        itemsPerPageOptions: [25, 50, 100, -1]
+      }"
       :loading="loading"
       :custom-sort="customSort"
       :search="search"
@@ -23,7 +27,6 @@
       must-sort
       :sort-by.sync="sortBy"
       :sort-desc.sync="sortDesc"
-      hide-default-footer
       class="rounded-0"
       fixed-header
     >
@@ -88,9 +91,10 @@
             <v-layout
               justify-center
               class="no-pointer-events"
+              :title="item.type === 'file' ? item.file_info?.reason : undefined"
             >
               <v-icon
-                v-if="!item.thumbnails?.length"
+                v-if="item.type !== 'file' || !hasThumbnails(item)"
                 :small="dense"
                 :color="(item.type === 'file') ? 'grey' : 'primary'"
               >
@@ -142,7 +146,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Prop, Mixins, VModel, PropSync } from 'vue-property-decorator'
+import { Component, Prop, Mixins, VModel, PropSync, Watch } from 'vue-property-decorator'
 import type { AppDirectory, FileBrowserEntry, RootProperties } from '@/store/files/types'
 import FilesMixin from '@/mixins/files'
 
@@ -193,6 +197,13 @@ export default class FileSystemBrowser extends Mixins(FilesMixin) {
 
   dragItem: FileBrowserEntry | null = null
   ghost?: HTMLDivElement = undefined
+  page = 1
+
+  @Watch('root')
+  @Watch('path')
+  onLocationChange () {
+    this.page = 1
+  }
 
   // Only the name is displayed, the other values are placeholders.
   get parentItem (): AppDirectory | undefined {
@@ -374,10 +385,9 @@ export default class FileSystemBrowser extends Mixins(FilesMixin) {
 
   // Fake a drag image when the user drags a file or folder.
   handleDragStart (item: FileBrowserEntry, event: DragEvent) {
-    if (this.dragStateModel !== true) {
-      this.dragItem = item
-      this.dragStateModel = true
-    }
+    this.handleDragEnd()
+    this.dragItem = item
+    this.dragStateModel = true
 
     if (event.dataTransfer) {
       const draggedItems = this.draggedItems
@@ -413,6 +423,8 @@ export default class FileSystemBrowser extends Mixins(FilesMixin) {
         this.$emit('move', draggedItems, item)
       }
     }
+
+    this.handleDragEnd()
   }
 
   // Handles highlighting rows as drag over them
@@ -467,12 +479,16 @@ export default class FileSystemBrowser extends Mixins(FilesMixin) {
     const ghost = this.ghost
 
     if (ghost) {
-      document.body.removeChild(ghost)
+      ghost.remove()
       this.ghost = undefined
     }
 
     this.dragItem = null
     this.dragStateModel = false
+  }
+
+  beforeDestroy () {
+    this.handleDragEnd()
   }
 
   getItemValue (item: FileBrowserEntry, header: DataTableHeader, defaultGetter: DefaultGetterFunction) {

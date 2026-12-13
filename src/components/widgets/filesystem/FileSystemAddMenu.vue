@@ -123,6 +123,7 @@
 import StateMixin from '@/mixins/state'
 import BrowserMixin from '@/mixins/browser'
 import type { RootProperties } from '@/store/files/types'
+import { toFileInputAccept } from '@/util/file-info'
 import { getFilesWithPathFromHTMLInputElement } from '@/util/file-system-entry'
 import { Component, Prop, Ref, Mixins } from 'vue-property-decorator'
 
@@ -147,7 +148,7 @@ export default class FileSystemAddMenu extends Mixins(StateMixin, BrowserMixin) 
   get accepts () {
     return this.isIOS
       ? undefined
-      : this.rootProperties.accepts.join(',')
+      : toFileInputAccept(this.rootProperties.accepts)
   }
 
   get printerReady () {

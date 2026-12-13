@@ -32,6 +32,21 @@
             </v-list-item>
 
             <v-list-item
+              v-else-if="notPrintableReason"
+              disabled
+            >
+              <v-list-item-icon>
+                <v-icon>
+                  $printer
+                </v-icon>
+              </v-list-item-icon>
+              <v-list-item-content>
+                <v-list-item-title>{{ $t('app.general.btn.print') }}</v-list-item-title>
+                <v-list-item-subtitle><span class="text-pre-wrap">{{ notPrintableReason }}</span></v-list-item-subtitle>
+              </v-list-item-content>
+            </v-list-item>
+
+            <v-list-item
               v-if="canAddToQueue"
               @click="$emit('enqueue', file)"
             >
@@ -180,7 +195,7 @@
           </v-list>
         </v-col>
         <v-col
-          v-if="'thumbnails' in file && file.thumbnails && file.thumbnails.length"
+          v-if="!Array.isArray(file) && file.type === 'file' && hasThumbnails(file)"
           class="px-2 d-none d-sm-flex"
         >
           <v-btn
@@ -206,6 +221,7 @@ import { Component, Mixins, Prop, VModel } from 'vue-property-decorator'
 import FilesMixin from '@/mixins/files'
 import StateMixin from '@/mixins/state'
 import type { FileBrowserEntry, RootProperties } from '@/store/files/types'
+import { canPreviewFileGcode, isFilePrintable } from '@/util/file-info'
 
 /**
  * NOTE: Generally, moonraker expects the paths to include the root.
@@ -233,11 +249,21 @@ export default class FileSystemContextMenu extends Mixins(StateMixin, FilesMixin
 
   get canPrint () {
     return (
+      !Array.isArray(this.file) &&
+      this.file.type === 'file' &&
+      isFilePrintable(this.file, this.root, this.rootProperties.accepts)
+    )
+  }
+
+  get notPrintableReason (): string | undefined {
+    if (
       this.root === 'gcodes' &&
       !Array.isArray(this.file) &&
-      this.file.type !== 'directory' &&
-      this.rootProperties.accepts.includes(this.file.extension)
-    )
+      this.file.type === 'file' &&
+      !this.canPrint
+    ) {
+      return this.file.file_info?.reason
+    }
   }
 
   get canEdit () {
@@ -276,10 +302,9 @@ export default class FileSystemContextMenu extends Mixins(StateMixin, FilesMixin
 
   get canPreviewGcode () {
     return (
-      this.root === 'gcodes' &&
       !Array.isArray(this.file) &&
       this.file.type === 'file' &&
-      this.file.extension === '.gcode'
+      canPreviewFileGcode(this.file, this.root)
     )
   }
 
@@ -295,34 +320,41 @@ export default class FileSystemContextMenu extends Mixins(StateMixin, FilesMixin
     )
   }
 
-  get isGcodesRootWithAcceptedFiles () {
+  get isGcodesRootWithPrintableFiles () {
     const files = Array.isArray(this.file) ? this.file : [this.file]
 
     return (
       this.root === 'gcodes' &&
-      files.some(x =>
-        x.type !== 'directory' &&
-        this.rootProperties.accepts.includes(x.extension)
+      files.some(
+        x => x.type === 'file' && isFilePrintable(x, this.root, this.rootProperties.accepts)
       )
     )
   }
 
   get canAddToQueue (): boolean {
     return (
-      this.isGcodesRootWithAcceptedFiles &&
+      this.isGcodesRootWithPrintableFiles &&
       this.$typedGetters['server/componentSupport']('job_queue')
     )
   }
 
   get canRefreshMetadata (): boolean {
+    const files = Array.isArray(this.file) ? this.file : [this.file]
+
     return (
-      this.isGcodesRootWithAcceptedFiles
+      this.root === 'gcodes' &&
+      files.some(
+        x =>
+          x.type === 'file' &&
+          (isFilePrintable(x, this.root, this.rootProperties.accepts) ||
+            x.file_info?.format != null)
+      )
     )
   }
 
   get canPerformTimeAnalysys (): boolean {
     return (
-      this.isGcodesRootWithAcceptedFiles &&
+      this.isGcodesRootWithPrintableFiles &&
       this.$typedGetters['server/componentSupport']('analysis')
     )
   }
