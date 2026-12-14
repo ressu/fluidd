@@ -438,7 +438,10 @@ export default class FilesMixin extends Vue {
       fileUrl = await this.createFileUrlWithToken(filepath, '')
     }
 
-    return axios.get<T>(fileUrl, options)
+    return axios.get<T>(fileUrl, {
+      withCredentials: true,
+      ...options
+    })
   }
 
   async serverFilesUploadPost (file: File, path: string, root: string, print?: boolean, options?: AxiosRequestConfig) {
@@ -466,6 +469,9 @@ export default class FilesMixin extends Vue {
         print_queued?: boolean,
         action: 'create_file'
       }
-    }>(`${this.apiUrl}/server/files/upload${token ? `?token=${token}` : ''}`, formData, options)
+    }>(`${this.apiUrl}/server/files/upload${token ? `?token=${token}` : ''}`, formData, {
+      withCredentials: true,
+      ...options
+    })
   }
 }
