@@ -20,7 +20,8 @@ const indexOfBytes = (buffer: Uint8Array, pattern: Uint8Array, startIndex?: numb
 
 const mjpegStream = async (url: string, sendFrame: (data: Uint8Array<ArrayBuffer>) => void) => {
   const response = await fetch(url, {
-    mode: 'cors'
+    mode: 'cors',
+    credentials: 'include'
   })
 
   if (!response.ok || !response.body) {
