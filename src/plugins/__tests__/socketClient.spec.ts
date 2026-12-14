@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://fluidd.home.ressukka.net/#/home" }
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { WebSocketClient } from '../socketClient'
-import type { TypedStore } from '@/store'
+import { WebSocketClient, type SocketStore } from '../socketClient'
 
 class MockWebSocket {
   static readonly OPEN = 1
@@ -41,7 +40,7 @@ const createMockStore = (overrides?: {
     }),
     typedCommit: vi.fn(),
     dispatch: vi.fn()
-  } as unknown as TypedStore
+  } as unknown as SocketStore
 }
 
 describe('WebSocketClient auth redirect', () => {

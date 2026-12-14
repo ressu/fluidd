@@ -1,8 +1,24 @@
 import type _Vue from 'vue'
 import { consola } from 'consola'
 import { camelCase, mergeWith } from 'lodash-es'
-import type { TypedStore } from '@/store'
 import type { SocketError } from '@/util/is-socket-error'
+
+export interface SocketStore {
+  state: {
+    config: {
+      apiUrl: string
+      socketUrl: string
+    }
+    socket: {
+      status: string
+      retry: unknown
+      stalled: boolean
+    }
+  }
+  typedDispatch: (type: any, payload?: any, options?: any) => Promise<any> | any
+  typedCommit: (type: any, payload?: any, options?: any) => void
+  dispatch: (type: string, payload?: any, options?: any) => Promise<any> | any
+}
 
 const LOG_PREFIX = '[WEBSOCKET]'
 
@@ -49,7 +65,7 @@ export class WebSocketClient {
   private connection: WebSocket | null = null
   private requests = new Map<number, Request>()
   private requestId = 0
-  private store: TypedStore
+  private store: SocketStore
   private onRedirect: (url: string) => void
   private cache: CachedParams | null = null
   private retryCount = 0
@@ -449,7 +465,7 @@ declare module 'vue/types/vue' {
 }
 
 interface SocketPluginOptions {
-  store: TypedStore;
+  store: SocketStore;
   onRedirect?: (url: string) => void;
 }
 
