@@ -249,9 +249,7 @@ const parseGcode = async (
   fileSize: number,
   sendProgress: (filePosition: number) => void
 ) => {
-  const response = await fetch(url, {
-    credentials: 'include'
-  })
+  const response = await fetch(url)
 
   if (!response.ok || !response.body) {
     throw new Error(`Failed to download gcode (${response.status} ${response.statusText})`)
