@@ -50,6 +50,7 @@ export class WebSocketClient {
   private requests = new Map<number, Request>()
   private requestId = 0
   private store: TypedStore
+  private onRedirect: (url: string) => void
   private cache: CachedParams | null = null
   private retryCount = 0
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null
@@ -57,6 +58,7 @@ export class WebSocketClient {
 
   constructor (options: SocketPluginOptions) {
     this.store = options.store
+    this.onRedirect = options.onRedirect ?? ((url: string) => window.location.assign(url))
   }
 
   close () {
@@ -228,9 +230,40 @@ export class WebSocketClient {
     }
   }
 
+  private async checkAuthRedirect () {
+    const apiUrl = this.store.state.config.apiUrl
+    if (!apiUrl) return
+
+    try {
+      const baseUrl = apiUrl.replace(/\/+$/, '')
+      const response = await fetch(`${baseUrl}/server/info`, {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(3000)
+      })
+
+      if (response.status === 401) {
+        const loginUrl = response.headers.get('X-Auth-Login-Url')
+        if (loginUrl) {
+          const target = loginUrl.replace(/\{return_url\}/g, encodeURIComponent(window.location.href))
+          const parsed = new URL(target, window.location.href)
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            this.onRedirect(parsed.href)
+          }
+        }
+      }
+    } catch {
+      // Printer unreachable or CORS error — normal reconnect loop handles it.
+    }
+  }
+
   private handleClose () {
     // If the socket is already marked disconnected, there is nothing left to do.
     if (this.store.state.socket.status === 'disconnected') return
+
+    if (this.store.state.socket.status === 'connecting' && this.retryCount === 0) {
+      this.checkAuthRedirect()
+    }
 
     this.clearSilenceTimer()
     this.clearCacheAndRequests()
@@ -417,6 +450,7 @@ declare module 'vue/types/vue' {
 
 interface SocketPluginOptions {
   store: TypedStore;
+  onRedirect?: (url: string) => void;
 }
 
 export type SuppressError = boolean | ((error: SocketError) => boolean)
