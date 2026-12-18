@@ -171,7 +171,12 @@ export default class AddInstanceDialog extends Mixins(StateMixin) {
         break
 
       case 'reachable':
-        this.error = this.$t('app.endpoint.error.websocket_failed').toString()
+        if (diagnostic.status === 401 || diagnostic.status === 403) {
+          this.verified = true
+          this.note = this.$t('app.endpoint.msg.auth_required').toString()
+        } else {
+          this.error = this.$t('app.endpoint.error.websocket_failed').toString()
+        }
         break
 
       case 'unreachable':
