@@ -12,6 +12,7 @@ export interface GcodePreviewState {
   bounds: Readonly<BBox> | null
   file: AppFile | AppFileWithMeta | null
   parserProgress: number
+  parserTotal: number
   parserWorker: Worker | null
 }
 

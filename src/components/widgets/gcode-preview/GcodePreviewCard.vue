@@ -41,6 +41,7 @@
         v-if="showParserProgressDialog"
         :value="showParserProgressDialog"
         :progress="parserProgress"
+        :total="parserTotal"
         :file="file"
         @cancel="abortParser"
       />
@@ -277,8 +278,12 @@ export default class GcodePreviewCard extends Mixins(StateMixin, FilesMixin, Bro
     return this.$typedState.gcodePreview.parserProgress
   }
 
+  get parserTotal(): number {
+    return this.$typedState.gcodePreview.parserTotal
+  }
+
   get showParserProgressDialog(): boolean {
-    return this.file != null && this.parserProgress !== this.file.size
+    return this.file != null && this.parserProgress !== this.parserTotal
   }
 
   get filePosition(): number {
