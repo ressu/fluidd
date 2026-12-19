@@ -13,5 +13,17 @@ export const mutations = {
 
   setQueuedJobs(state, payload: Moonraker.JobQueue.QueuedJob[]) {
     state.queuedJobs = Object.freeze(payload || [])
+  },
+
+  setFileInfo(state, payload: Moonraker.Files.FileInfoMap | undefined) {
+    const fileInfo: Record<string, Readonly<Moonraker.Files.FileInfo>> = {}
+
+    if (payload) {
+      for (const [filename, info] of Object.entries(payload)) {
+        fileInfo[filename] = Object.freeze(info)
+      }
+    }
+
+    state.fileInfo = Object.freeze(fileInfo)
   }
 } satisfies MutationTree<JobQueueState>

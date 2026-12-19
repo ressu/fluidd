@@ -56,6 +56,9 @@ export const actions = {
       switch (message.action) {
         case 'progress': {
           commit('setParserProgress', message.filePosition)
+          if (message.totalSize && message.totalSize !== state.parserTotal) {
+            commit('setParserTotal', message.totalSize)
+          }
           break
         }
 
@@ -70,7 +73,7 @@ export const actions = {
             commit('setFanRange', message.fanRange)
             commit('setTempRange', message.tempRange)
             commit('setBounds', message.bounds)
-            commit('setParserProgress', payload.file.size)
+            commit('setParserProgress', state.parserTotal)
 
             if (message.truncated) {
               EventBus.$emit(i18n.t('app.general.msg.gcode_preview_truncated').toString(), {
@@ -124,6 +127,7 @@ export const actions = {
     }
 
     commit('setParserProgress', 0)
+    commit('setParserTotal', payload.file.size)
     commit('setMoves', defaultMoveStore)
     commit('setLayers', [])
     commit('setParts', [])

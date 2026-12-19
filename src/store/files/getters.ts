@@ -3,6 +3,7 @@ import type { GetterTree } from 'vuex'
 import { SupportedImageFormats, SupportedMarkdownFormats, SupportedVideoFormats } from '@/globals'
 import type { HistoryItem } from '../history/types'
 import type { RootState } from '../types'
+import { getGcodesAccepts } from './helpers'
 import type {
   AppDirectory,
   AppDiskUsage,
@@ -124,7 +125,7 @@ export const getters = {
    * Returns the properties of a root.
    */
   getRootProperties:
-    () =>
+    (_state, _getters, rootState) =>
     (root: string): RootProperties => {
       const canView = [
         ...SupportedImageFormats,
@@ -136,7 +137,7 @@ export const getters = {
         case 'gcodes':
           return {
             readonly: false,
-            accepts: ['.gcode', '.g', '.gc', '.gco', '.ufp', '.nc'],
+            accepts: getGcodesAccepts(rootState.server.info.capabilities),
             canView,
             canConfigure: true,
             filterTypes: ['print_start_time', 'hidden_files', 'moonraker_temporary_upload_files']
