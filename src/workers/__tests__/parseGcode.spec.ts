@@ -6,7 +6,9 @@ const encode = (lines: readonly string[]) => new TextEncoder().encode(`${lines.j
 
 const parse = async (
   lines: readonly string[],
-  onProgress: (filePosition: number) => void = () => {}
+  onProgress: (filePosition: number, totalSize?: number) => void = () => {},
+  headers?: HeadersInit,
+  fileSizeOverride?: number
 ) => {
   const encoded = encode(lines)
 
@@ -14,6 +16,7 @@ const parse = async (
     'fetch',
     vi.fn().mockResolvedValue({
       ok: true,
+      headers: new Headers(headers),
       body: new ReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(encoded)
@@ -23,7 +26,7 @@ const parse = async (
     })
   )
 
-  return parseGcode('test.gcode', encoded.length, onProgress)
+  return parseGcode('test.gcode', fileSizeOverride ?? encoded.length, onProgress)
 }
 
 describe('parseGcode', () => {
@@ -54,6 +57,22 @@ describe('parseGcode', () => {
     // i/j are truncated after the last arc move, of which there are none here
     expect(moves.i).toHaveLength(0)
     expect(moves.j).toHaveLength(0)
+  })
+
+  it('prefers Content-Length header over metadata fileSize for progress total', async () => {
+    const progressCalls: Array<[number, number | undefined]> = []
+    const lines = ['G28', 'G1 X10 Y10 E1']
+    const encodedLen = encode(lines).length
+
+    await parse(
+      lines,
+      (pos, total) => progressCalls.push([pos, total]),
+      { 'content-length': String(encodedLen) },
+      10
+    )
+
+    expect(progressCalls[0]).toEqual([0, encodedLen])
+    expect(progressCalls[progressCalls.length - 1]).toEqual([encodedLen, encodedLen])
   })
 
   it('forward fills positions across moves', async () => {
@@ -171,7 +190,8 @@ describe('parseGcode', () => {
 
     await parse(lines, onProgress)
 
-    expect(onProgress).toHaveBeenLastCalledWith(encode(lines).length)
+    const len = encode(lines).length
+    expect(onProgress).toHaveBeenLastCalledWith(len, len)
   })
 
   it.each([

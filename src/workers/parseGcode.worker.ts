@@ -33,6 +33,7 @@ export type ParseGcodeWorkerResponseMessage =
   | {
       action: 'progress'
       filePosition: number
+      totalSize?: number
     }
   | ParseGcodeWorkerResultMessage
   | {
@@ -40,10 +41,11 @@ export type ParseGcodeWorkerResponseMessage =
       error?: unknown
     }
 
-const sendProgress = (filePosition: number) => {
+const sendProgress = (filePosition: number, totalSize?: number) => {
   const message: ParseGcodeWorkerResponseMessage = {
     action: 'progress',
-    filePosition
+    filePosition,
+    ...(totalSize != null ? { totalSize } : {})
   }
 
   self.postMessage(message)

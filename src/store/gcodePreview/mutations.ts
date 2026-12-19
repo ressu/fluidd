@@ -64,6 +64,10 @@ export const mutations = {
     state.parserProgress = payload
   },
 
+  setParserTotal(state, payload: number) {
+    state.parserTotal = payload
+  },
+
   setParserWorker(state, payload: Worker | null) {
     state.parserWorker = payload != null ? markRaw(payload) : null
   }

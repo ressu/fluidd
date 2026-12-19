@@ -236,7 +236,7 @@ const isPolygonData = (data: unknown): data is [number, number][] =>
 const parseGcode = async (
   url: string,
   fileSize: number,
-  sendProgress: (filePosition: number) => void
+  sendProgress: (filePosition: number, totalSize?: number) => void
 ) => {
   const response = await fetch(url)
 
@@ -244,8 +244,12 @@ const parseGcode = async (
     throw new Error(`Failed to download gcode (${response.status} ${response.statusText})`)
   }
 
-  const progressStep = Math.max(1, Math.floor(fileSize / 100))
+  const contentLength = Number(response.headers?.get('content-length'))
+  const totalSize = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : fileSize
+  const progressStep = Math.max(1, Math.floor(totalSize / 100))
   let nextProgressByte = 0
+
+  sendProgress(0, totalSize)
 
   let moveCapacity = INITIAL_MOVE_CAPACITY
   let moveX = new Float32Array(moveCapacity)
@@ -686,7 +690,7 @@ const parseGcode = async (
     }
 
     if (filePosition >= nextProgressByte) {
-      sendProgress(filePosition)
+      sendProgress(filePosition, totalSize)
       nextProgressByte = filePosition + progressStep
     }
 
@@ -750,7 +754,7 @@ const parseGcode = async (
     reader.releaseLock()
   }
 
-  sendProgress(filePosition)
+  sendProgress(filePosition, totalSize)
 
   const moves: MoveStore = {
     // sliced to length so the transferred buffers carry no slack
