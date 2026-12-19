@@ -29,6 +29,7 @@ export const createState = (): GcodePreviewState => {
     bounds: null,
     file: null,
     parserProgress: 0,
+    parserTotal: 0,
     parserWorker: null
   }
 }

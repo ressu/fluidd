@@ -20,7 +20,7 @@
           <td class="pr-2"> {{ $t('app.gcode.label.parsed') }}: </td>
           <td>
             {{ percent }}% ({{ $filters.getReadableFileSizeString(progress) }} /
-            {{ $filters.getReadableFileSizeString(file.size) }})
+            {{ $filters.getReadableFileSizeString(totalSize) }})
           </td>
         </tr>
       </table>
@@ -52,11 +52,18 @@ export default class GcodePreviewParserProgressDialog extends Mixins(StateMixin)
   @Prop({ type: Number })
   readonly progress!: number
 
+  @Prop({ type: Number, default: 0 })
+  readonly total!: number
+
   @Prop({ type: Object })
   readonly file!: AppFile
 
+  get totalSize(): number {
+    return this.total > 0 ? this.total : this.file.size
+  }
+
   get percent() {
-    return Math.floor((this.progress / this.file.size) * 100)
+    return this.totalSize > 0 ? Math.floor((this.progress / this.totalSize) * 100) : 0
   }
 }
 </script>

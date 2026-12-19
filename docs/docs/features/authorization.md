@@ -1,8 +1,8 @@
 ---
 title: Authorization
 description: >-
-  Secure Fluidd with Moonraker authorization: API keys, user accounts, forced
-  logins and trusted clients, password recovery and LDAP.
+  Secure Fluidd with Moonraker authorization (API keys, users, forced logins,
+  trusted clients, LDAP) or an authentication proxy such as Authelia.
 icon: lucide/shield-check
 ---
 
@@ -83,3 +83,49 @@ Two Fluidd-specific steps after configuring `[ldap]` in Moonraker:
   group (if `group_dn` is configured)
 - **SSL/TLS errors** — for LDAPS, ensure the certificate is trusted on the
   Moonraker host
+
+## Authentication proxies
+
+Fluidd works behind single sign-on proxies such as Authelia, Authentik,
+Cloudflare Access (Zero Trust tunnels) and oauth2-proxy. The proxy guards the
+whole site, and Moonraker's own authorization can stay as it is.
+
+For this to work:
+
+- **Serve Fluidd and Moonraker from the same origin** (same scheme, host and
+  port), with Moonraker under a path such as `/websocket`, `/server`, `/access`
+  and so on, as the standard nginx setup does. A Moonraker on another origin
+  also works if the proxy's session cookie is shared with it (for example, one
+  scoped to the parent domain), the same sign-in guards Fluidd's page, and the
+  proxy answers Fluidd's requests to it with credentialed CORS
+  (`Access-Control-Allow-Origin` set to Fluidd's origin and
+  `Access-Control-Allow-Credentials: true`). File uploads and downloads to
+  another origin are sent without the cookie.
+- **Pass WebSocket upgrades through.** The proxy must forward WebSocket
+  upgrades on `/websocket` to Moonraker. For forward-auth setups (nginx
+  `auth_request`, Traefik `forwardAuth`, Caddy `forward_auth`), apply the same
+  rule to every location.
+- **Protect the Fluidd page too**, not only Moonraker's paths. Fluidd gets you
+  to the proxy's sign-in page by reloading the page, so the proxy must guard
+  the page itself.
+- **Don't add bypass rules** for Fluidd's files or Moonraker's paths: a bypass
+  on Moonraker's paths exposes it without signing in, and stops Fluidd from
+  noticing when the proxy session has expired.
+
+Each time Fluidd is opened, its service worker asks the server for the page
+first. If the proxy answers with a redirect to its sign-in page, or with a 401
+or 403, that answer is shown; otherwise Fluidd starts from its cached copy, as
+it also does when the server doesn't answer within a few seconds or the device
+is offline.
+
+When the proxy session expires while Fluidd is open, the connection to
+Moonraker keeps working until it drops, but uploading a file or opening one in
+the editor can fail. When that happens, Fluidd checks whether the proxy is
+asking for a login and, if so, offers to reload the page so you can sign in
+again. Proxies whose sign-in page is on the same origin as Fluidd aren't
+detected this way; reload the page to sign in.
+
+Once the connection to Moonraker drops, it can't reconnect either. Fluidd then
+checks whether the proxy is asking for a login and reloads the page once, so
+the proxy can show its sign-in page. If that doesn't help, or a file upload is
+still in progress, Fluidd stops retrying and shows a **Sign in again** button.
